@@ -535,4 +535,50 @@ async function runPripravaAction(actionType) {
   await action();
 }
 
+// ── Podanie panel ──────────────────────────────────────────
+function renderPodaniePanel(panel) {
+  panel.innerHTML = `
+    <div class="section-header">
+      <h2 class="section-title">📄 Podanie žaloby</h2>
+    </div>
+    <p class="phase-desc">Formálne začatie súdneho konania. AI navrhne štruktúru žaloby a skontroluje, že pokrýva všetky riziká z Fázy Príprava.</p>
+    <div class="actions-section">
+      <div class="actions-title">Akcie</div>
+      <div class="actions-grid">
+        <button class="btn-action" onclick="runPodanieAction('zialoba')">📄 Navrhni žalobu</button>
+        <button class="btn-action danger" onclick="runPodanieAction('protistrana')">⚔️ Simuluj vyjadrenie žalovaného</button>
+      </div>
+    </div>`;
+}
+
+async function runPodanieAction(actionType) {
+  const titles = {
+    zialoba:     '📄 Návrh žaloby',
+    protistrana: '⚔️ Vyjadrenie žalovaného'
+  };
+  openModal(titles[actionType]);
+  const ctx = getPhaseContext('podanie');
+
+  const action = async () => {
+    try {
+      let raw;
+      if (actionType === 'zialoba') {
+        raw = await callEinfraAPI(SYSTEM_ZIALOBA, USER_ZIALOBA(ctx));
+      }
+      if (actionType === 'protistrana') {
+        raw = await callEinfraAPI(SYSTEM_PROTISTRANA, USER_PROTISTRANA(AppState.documentText, AppState.analysis, ctx));
+      }
+      const result = parseDeepseekResponse(raw);
+      AppState.phaseResults.podanie[actionType] = result;
+      saveState();
+      renderMarkdownModal(result);
+    } catch(e) {
+      showModalError(e.message);
+    }
+  };
+
+  _currentModalAction = action;
+  await action();
+}
+
 console.log('CODEXIS Case Pilot loaded');
