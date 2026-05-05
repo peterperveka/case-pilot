@@ -258,9 +258,53 @@ async function callEinfraAPI(systemPrompt, userPrompt) {
       max_tokens: 4000
     })
   });
-  if (!response.ok) throw new Error(`API Error: ${response.status} ${response.statusText}`);
+  if (!response.ok) {
+    let detail = `${response.status} ${response.statusText}`;
+    try {
+      const errBody = await response.json();
+      detail = errBody.error?.message || errBody.message || JSON.stringify(errBody);
+    } catch(e) {}
+    throw new Error(`API Error: ${detail}`);
+  }
   const data = await response.json();
   return data.choices[0].message.content;
+}
+
+// ── API key test ───────────────────────────────────────────
+async function testApiKey() {
+  const apiKey = document.getElementById('api-key-input').value.trim();
+  const statusEl = document.getElementById('api-status');
+  const btn = document.getElementById('api-test-btn');
+  if (!apiKey) { statusEl.textContent = '⚠️ Zadajte kľúč'; statusEl.style.color = 'var(--color-warning)'; return; }
+
+  btn.disabled = true;
+  btn.textContent = '...';
+  statusEl.textContent = '';
+
+  try {
+    const response = await fetch('https://llm.ai.e-infra.cz/v1/models', {
+      headers: { 'Authorization': `Bearer ${apiKey}` }
+    });
+    if (!response.ok) {
+      let detail = response.status;
+      try { const b = await response.json(); detail = b.error?.message || b.message || response.status; } catch(e) {}
+      statusEl.textContent = `❌ ${detail}`;
+      statusEl.style.color = 'var(--color-danger)';
+      return;
+    }
+    const data = await response.json();
+    const models = (data.data || []).map(m => m.id);
+    AppState.apiKey = apiKey;
+    saveState();
+    statusEl.style.color = 'var(--color-accent)';
+    statusEl.textContent = `✅ OK — modely: ${models.join(', ')}`;
+  } catch(e) {
+    statusEl.textContent = `❌ ${e.message}`;
+    statusEl.style.color = 'var(--color-danger)';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Overiť kľúč';
+  }
 }
 
 // ── Example documents ──────────────────────────────────────

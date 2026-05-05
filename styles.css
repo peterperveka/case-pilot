@@ -116,6 +116,9 @@ html, body {
 .api-key-input:focus { outline: none; border-color: var(--color-primary); }
 .api-key-input::placeholder { color: var(--color-muted); }
 
+#api-status { font-size: 12px; white-space: nowrap; max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
+.header-actions { display: flex; align-items: center; gap: 8px; }
+
 /* ── Buttons ──────────────────────────────────────────────── */
 .btn-primary {
   background: var(--color-primary);
