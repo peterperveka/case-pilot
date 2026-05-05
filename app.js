@@ -263,4 +263,89 @@ async function callEinfraAPI(systemPrompt, userPrompt) {
   return data.choices[0].message.content;
 }
 
+// ── Example documents ──────────────────────────────────────
+const EXAMPLES = {
+  kupna: {
+    name: 'Novák vs. ABC s.r.o.',
+    text: `KÚPNA ZMLUVA uzatvorená dňa 1. mája 2026 medzi:
+Predávajúci: ABC s.r.o., IČO 12345678, so sídlom Praha 1
+Kupujúci: Ján Novák, nar. 1.1.1985, bytom Brno
+
+Predmet: Predávajúci predáva kupujúcemu notebook Dell XPS 15 za cenu 45 000 Kč.
+Splatnosť do 14 dní od podpisu. Záruka 24 mesiacov.
+Sankcie: Pri omeškaní platby 0,1% denne z dlžnej sumy.
+Rozhodné právo: české právo, miestne príslušný súd v Prahe.`
+  },
+  pracovna: {
+    name: 'Malá vs. XYZ a.s.',
+    text: `PRACOVNÁ ZMLUVA uzatvorená dňa 1. mája 2026
+Zamestnávateľ: XYZ a.s., Praha
+Zamestnanec: Jana Malá
+Pracovná pozícia: vývojár softvéru
+Mzda: 60 000 Kč/mesiac
+Pracovný čas: podľa potreby zamestnávateľa
+Dovolenka: zákonné minimum
+Výpovedná doba: 6 mesiacov (zamestnávateľ), 1 mesiac (zamestnanec)
+Zákaz konkurencie: 2 roky po skončení, bez kompenzácie
+IP doložka: všetky diela vrátane tých mimo pracovného času patria zamestnávateľovi`
+  }
+};
+
+function loadExample(key) {
+  const ex = EXAMPLES[key];
+  document.getElementById('case-name-input').value = ex.name;
+  document.getElementById('document-textarea').value = ex.text;
+}
+
+// ── Init ───────────────────────────────────────────────────
+function init() {
+  loadState();
+  if (AppState.apiKey)       document.getElementById('api-key-input').value = AppState.apiKey;
+  if (AppState.caseName)     document.getElementById('case-name-input').value = AppState.caseName;
+  if (AppState.documentText) document.getElementById('document-textarea').value = AppState.documentText;
+
+  document.getElementById('api-key-input').addEventListener('change', e => {
+    AppState.apiKey = e.target.value.trim();
+    saveState();
+  });
+}
+
+// ── Analyze document ───────────────────────────────────────
+async function handleAnalyze() {
+  hideInputError();
+  const apiKey  = document.getElementById('api-key-input').value.trim();
+  const caseName = document.getElementById('case-name-input').value.trim();
+  const docText  = document.getElementById('document-textarea').value.trim();
+
+  if (!apiKey)  { showInputError('Zadajte E-INFRA API kľúč'); return; }
+  if (!docText) { showInputError('Vložte text dokumentu'); return; }
+
+  AppState.apiKey       = apiKey;
+  AppState.caseName     = caseName || 'Nový prípad';
+  AppState.documentText = docText;
+
+  const btn = document.querySelector('#screen-input .btn-primary');
+  btn.disabled = true;
+  btn.textContent = '⏳ Analyzujem...';
+
+  try {
+    const raw     = await callEinfraAPI(SYSTEM_ANALYZE, USER_ANALYZE(docText));
+    const cleaned = parseDeepseekResponse(raw)
+      .replace(/```json\s*/g, '').replace(/```\s*/g, '').trim();
+    const analysis = JSON.parse(cleaned);
+    AppState.analysis     = analysis;
+    AppState.currentPhase = 'priprava';
+    saveState();
+    renderTimeline();
+    showScreen('timeline');
+  } catch(e) {
+    showInputError(`Chyba: ${e.message}`);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<span>🚀</span> Inicializovať prípad';
+  }
+}
+
+document.addEventListener('DOMContentLoaded', init);
+
 console.log('CODEXIS Case Pilot loaded');
