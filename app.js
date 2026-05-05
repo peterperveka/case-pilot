@@ -169,4 +169,98 @@ function getPhaseContext(phaseId) {
   return ctx.join('\n\n');
 }
 
+// ── Screen navigation ──────────────────────────────────────
+function showScreen(name) {
+  document.querySelectorAll('.screen').forEach(s => s.hidden = true);
+  document.getElementById(`screen-${name}`).hidden = false;
+  AppState.currentScreen = name;
+}
+
+// ── Error display ──────────────────────────────────────────
+function showInputError(msg) {
+  const el = document.getElementById('input-error');
+  el.textContent = msg;
+  el.hidden = false;
+}
+function hideInputError() {
+  document.getElementById('input-error').hidden = true;
+}
+
+// ── Modal ──────────────────────────────────────────────────
+let _currentModalAction = null;
+
+function openModal(title) {
+  document.getElementById('modal-title').textContent = title;
+  document.getElementById('modal-loading').hidden = false;
+  document.getElementById('modal-loading-text').textContent = 'Načítavam...';
+  document.getElementById('modal-content').innerHTML = '';
+  document.getElementById('modal-copy-btn').hidden = true;
+  document.getElementById('modal-regen-btn').hidden = true;
+  document.getElementById('modal').hidden = false;
+}
+
+function closeModal() {
+  document.getElementById('modal').hidden = true;
+  _currentModalAction = null;
+}
+
+function showModalContent(html, reasoning) {
+  document.getElementById('modal-loading').hidden = true;
+  const content = document.getElementById('modal-content');
+  content.innerHTML = html;
+  if (reasoning) {
+    const details = document.createElement('details');
+    details.className = 'reasoning-panel';
+    details.innerHTML = `<summary>🧠 AI reasoning</summary><pre class="reasoning-content">${escapeHtml(reasoning)}</pre>`;
+    content.appendChild(details);
+  }
+  document.getElementById('modal-copy-btn').hidden = false;
+  document.getElementById('modal-regen-btn').hidden = false;
+}
+
+function showModalError(msg) {
+  document.getElementById('modal-loading').hidden = true;
+  document.getElementById('modal-content').innerHTML = `<div class="error-msg">${escapeHtml(msg)}</div>`;
+}
+
+function copyModalContent() {
+  const text = document.getElementById('modal-content').innerText;
+  navigator.clipboard.writeText(text).catch(() => {});
+}
+
+function regenModalAction() {
+  if (_currentModalAction) _currentModalAction();
+}
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+// ── E-INFRA API ────────────────────────────────────────────
+async function callEinfraAPI(systemPrompt, userPrompt) {
+  if (!AppState.apiKey) throw new Error('API kľúč nie je zadaný');
+  const response = await fetch('https://llm.ai.e-infra.cz/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${AppState.apiKey}`
+    },
+    body: JSON.stringify({
+      model: 'deepseek-r1',
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user',   content: userPrompt }
+      ],
+      temperature: 0.1,
+      max_tokens: 4000
+    })
+  });
+  if (!response.ok) throw new Error(`API Error: ${response.status} ${response.statusText}`);
+  const data = await response.json();
+  return data.choices[0].message.content;
+}
+
 console.log('CODEXIS Case Pilot loaded');
