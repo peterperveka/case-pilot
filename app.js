@@ -673,4 +673,70 @@ async function runPretrialAction(actionType) {
   await action();
 }
 
+// ── Hearing panel ──────────────────────────────────────────
+function renderHearingPanel(panel) {
+  panel.innerHTML = `
+    <div class="section-header">
+      <h2 class="section-title">🎤 Pojednávanie</h2>
+    </div>
+    <p class="phase-desc">Samotné súdne pojednávanie. Vložte transcript a AI analyzuje argumenty, navrhne protiargumenty a stratégiu.</p>
+    <div class="hearing-transcript-section">
+      <label for="hearing-textarea">Transcript pojednávania</label>
+      <textarea id="hearing-textarea" class="doc-textarea" placeholder="Vložte zápisnicu alebo transcript z pojednávania..." style="min-height:120px">${escapeHtml(AppState.hearingTranscript)}</textarea>
+      <button class="btn-ghost" style="margin-top:8px" onclick="saveHearingTranscript()">💾 Uložiť transcript</button>
+    </div>
+    <div id="hearing-warning" class="inline-warning" ${AppState.hearingTranscript ? 'hidden' : ''}>
+      Pre analýzu pojednávania vložte transcript vyššie.
+    </div>
+    <div class="actions-section">
+      <div class="actions-title">Akcie</div>
+      <div class="actions-grid">
+        <button class="btn-action" onclick="runHearingAction('hearing')">🎤 Analyzuj pojednávanie</button>
+        <button class="btn-action danger" onclick="runHearingAction('protistrana')">⚔️ Simuluj protistranu</button>
+      </div>
+    </div>`;
+}
+
+function saveHearingTranscript() {
+  AppState.hearingTranscript = document.getElementById('hearing-textarea').value.trim();
+  saveState();
+  const warning = document.getElementById('hearing-warning');
+  if (warning) warning.hidden = !!AppState.hearingTranscript;
+}
+
+async function runHearingAction(actionType) {
+  if (!AppState.hearingTranscript) {
+    const warning = document.getElementById('hearing-warning');
+    if (warning) { warning.hidden = false; warning.scrollIntoView({ behavior: 'smooth' }); }
+    return;
+  }
+  const titles = {
+    hearing:     '🎤 Analýza pojednávania',
+    protistrana: '⚔️ Simulácia protistrany'
+  };
+  openModal(titles[actionType]);
+  const ctx = getPhaseContext('hearing');
+
+  const action = async () => {
+    try {
+      let raw;
+      if (actionType === 'hearing') {
+        raw = await callEinfraAPI(SYSTEM_HEARING, USER_HEARING(AppState.hearingTranscript, AppState.analysis));
+      }
+      if (actionType === 'protistrana') {
+        raw = await callEinfraAPI(SYSTEM_PROTISTRANA, USER_PROTISTRANA(AppState.documentText, AppState.analysis, ctx));
+      }
+      const result = parseDeepseekResponse(raw);
+      AppState.phaseResults.hearing[actionType] = result;
+      saveState();
+      renderMarkdownModal(result);
+    } catch(e) {
+      showModalError(e.message);
+    }
+  };
+
+  _currentModalAction = action;
+  await action();
+}
+
 console.log('CODEXIS Case Pilot loaded');
