@@ -627,4 +627,50 @@ async function runDiscoveryAction(actionType) {
   await action();
 }
 
+// ── Pre-trial panel ────────────────────────────────────────
+function renderPretrialPanel(panel) {
+  panel.innerHTML = `
+    <div class="section-header">
+      <h2 class="section-title">⚖️ Pre-trial</h2>
+    </div>
+    <p class="phase-desc">Predbežné pojednávanie. AI navrhne motions na podanie a vyhodnotí ich šancu na úspech.</p>
+    <div class="actions-section">
+      <div class="actions-title">Akcie</div>
+      <div class="actions-grid">
+        <button class="btn-action" onclick="runPretrialAction('pretrial')">⚖️ Navrhni motions</button>
+        <button class="btn-action danger" onclick="runPretrialAction('protistrana')">⚔️ Simuluj motions protistrany</button>
+      </div>
+    </div>`;
+}
+
+async function runPretrialAction(actionType) {
+  const titles = {
+    pretrial:    '⚖️ Predbežné návrhy (Motions)',
+    protistrana: '⚔️ Motions protistrany'
+  };
+  openModal(titles[actionType]);
+  const ctx = getPhaseContext('pretrial');
+
+  const action = async () => {
+    try {
+      let raw;
+      if (actionType === 'pretrial') {
+        raw = await callEinfraAPI(SYSTEM_PRETRIAL, USER_PRETRIAL(ctx));
+      }
+      if (actionType === 'protistrana') {
+        raw = await callEinfraAPI(SYSTEM_PROTISTRANA, USER_PROTISTRANA(AppState.documentText, AppState.analysis, ctx));
+      }
+      const result = parseDeepseekResponse(raw);
+      AppState.phaseResults.pretrial[actionType] = result;
+      saveState();
+      renderMarkdownModal(result);
+    } catch(e) {
+      showModalError(e.message);
+    }
+  };
+
+  _currentModalAction = action;
+  await action();
+}
+
 console.log('CODEXIS Case Pilot loaded');
