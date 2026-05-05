@@ -249,7 +249,7 @@ async function callEinfraAPI(systemPrompt, userPrompt) {
       'Authorization': `Bearer ${AppState.apiKey}`
     },
     body: JSON.stringify({
-      model: 'deepseek-r1',
+      model: 'thinker',
       messages: [
         { role: 'system', content: systemPrompt },
         { role: 'user',   content: userPrompt }
