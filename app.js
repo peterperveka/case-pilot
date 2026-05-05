@@ -581,4 +581,50 @@ async function runPodanieAction(actionType) {
   await action();
 }
 
+// ── Discovery panel ────────────────────────────────────────
+function renderDiscoveryPanel(panel) {
+  panel.innerHTML = `
+    <div class="section-header">
+      <h2 class="section-title">🔍 Discovery</h2>
+    </div>
+    <p class="phase-desc">Zhromažďovanie dôkazov. AI navrhne zoznam dôkazov, identifikuje slabé miesta a odhadne postup protistrany.</p>
+    <div class="actions-section">
+      <div class="actions-title">Akcie</div>
+      <div class="actions-grid">
+        <button class="btn-action" onclick="runDiscoveryAction('discovery')">🔍 Navrhni zber dôkazov</button>
+        <button class="btn-action danger" onclick="runDiscoveryAction('protistrana')">⚔️ Odhadni dôkazy protistrany</button>
+      </div>
+    </div>`;
+}
+
+async function runDiscoveryAction(actionType) {
+  const titles = {
+    discovery:   '🔍 Zber dôkazov',
+    protistrana: '⚔️ Dôkazy protistrany'
+  };
+  openModal(titles[actionType]);
+  const ctx = getPhaseContext('discovery');
+
+  const action = async () => {
+    try {
+      let raw;
+      if (actionType === 'discovery') {
+        raw = await callEinfraAPI(SYSTEM_DISCOVERY, USER_DISCOVERY(ctx));
+      }
+      if (actionType === 'protistrana') {
+        raw = await callEinfraAPI(SYSTEM_PROTISTRANA, USER_PROTISTRANA(AppState.documentText, AppState.analysis, ctx));
+      }
+      const result = parseDeepseekResponse(raw);
+      AppState.phaseResults.discovery[actionType] = result;
+      saveState();
+      renderMarkdownModal(result);
+    } catch(e) {
+      showModalError(e.message);
+    }
+  };
+
+  _currentModalAction = action;
+  await action();
+}
+
 console.log('CODEXIS Case Pilot loaded');
