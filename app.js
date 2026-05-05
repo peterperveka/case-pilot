@@ -484,4 +484,55 @@ function switchTab(btn, tabId) {
   document.getElementById(tabId).classList.add('active');
 }
 
+// ── Markdown modal render ──────────────────────────────────
+function renderMarkdownModal(markdown) {
+  const html = marked.parse(markdown);
+  showModalContent(html, AppState.lastReasoning);
+}
+
+// ── Príprava actions ───────────────────────────────────────
+async function runPripravaAction(actionType) {
+  const titles = {
+    predpisy:    '📚 Relevantné predpisy',
+    rizika:      '⚠️ Analýza rizík',
+    checklist:   '✅ Checklist',
+    dokument:    '📝 Návrh dokumentu',
+    protistrana: '⚔️ Simulácia protistrany',
+    casePlan:    '📋 Case Plan'
+  };
+  openModal(titles[actionType]);
+
+  const action = async () => {
+    const a   = AppState.analysis;
+    const doc = AppState.documentText;
+    try {
+      let raw;
+      if (actionType === 'predpisy')    raw = await callEinfraAPI(SYSTEM_PREDPISY,    USER_PREDPISY(a));
+      if (actionType === 'rizika')      raw = await callEinfraAPI(SYSTEM_RIZIKA,      USER_RIZIKA(doc, a));
+      if (actionType === 'checklist')   raw = await callEinfraAPI(SYSTEM_CHECK,       USER_CHECK(a));
+      if (actionType === 'dokument')    raw = await callEinfraAPI(SYSTEM_DOC,         USER_DOC(doc, a));
+      if (actionType === 'protistrana') raw = await callEinfraAPI(SYSTEM_PROTISTRANA, USER_PROTISTRANA(doc, a));
+      if (actionType === 'casePlan')    raw = await callEinfraAPI(SYSTEM_CASEPLAN,    USER_CASEPLAN(doc, a));
+
+      const result = parseDeepseekResponse(raw);
+
+      if (actionType === 'casePlan') {
+        AppState.casePlan = result;
+        AppState.phaseResults.priprava.casePlan = result;
+        saveState();
+        renderTimeline();
+      } else {
+        AppState.phaseResults.priprava[actionType] = result;
+        saveState();
+      }
+      renderMarkdownModal(result);
+    } catch(e) {
+      showModalError(e.message);
+    }
+  };
+
+  _currentModalAction = action;
+  await action();
+}
+
 console.log('CODEXIS Case Pilot loaded');
