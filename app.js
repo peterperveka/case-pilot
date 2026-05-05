@@ -348,4 +348,140 @@ async function handleAnalyze() {
 
 document.addEventListener('DOMContentLoaded', init);
 
+// ── Phase definitions ──────────────────────────────────────
+const PHASES = [
+  { id: 'priprava',  label: '📋 Príprava'  },
+  { id: 'podanie',   label: '📄 Podanie'   },
+  { id: 'discovery', label: '🔍 Discovery' },
+  { id: 'pretrial',  label: '⚖️ Pre-trial' },
+  { id: 'hearing',   label: '🎤 Hearing'   }
+];
+
+function phaseIsDone(phaseId) {
+  const r = AppState.phaseResults[phaseId];
+  return r && Object.keys(r).length > 0;
+}
+
+function renderTimeline() {
+  document.getElementById('case-title-label').textContent = `Prípad: ${AppState.caseName}`;
+  const nav = document.getElementById('phase-timeline');
+  nav.innerHTML = '';
+  PHASES.forEach((phase, i) => {
+    const step = document.createElement('div');
+    step.className = 'phase-step';
+    const btn = document.createElement('button');
+    btn.className = 'phase-btn';
+    if (phase.id === AppState.currentPhase) btn.classList.add('active');
+    else if (phaseIsDone(phase.id)) btn.classList.add('done');
+    btn.textContent = phase.label;
+    btn.onclick = () => switchPhase(phase.id);
+    step.appendChild(btn);
+    if (i < PHASES.length - 1) {
+      const conn = document.createElement('div');
+      conn.className = 'phase-connector';
+      step.appendChild(conn);
+    }
+    nav.appendChild(step);
+  });
+  renderPhasePanel(AppState.currentPhase);
+}
+
+function switchPhase(phaseId) {
+  AppState.currentPhase = phaseId;
+  renderTimeline();
+}
+
+function renderPhasePanel(phaseId) {
+  const panel = document.getElementById('phase-panel');
+  switch(phaseId) {
+    case 'priprava':  renderPripravaPanel(panel);  break;
+    case 'podanie':   renderPodaniePanel(panel);   break;
+    case 'discovery': renderDiscoveryPanel(panel); break;
+    case 'pretrial':  renderPretrialPanel(panel);  break;
+    case 'hearing':   renderHearingPanel(panel);   break;
+  }
+}
+
+// ── Príprava panel ─────────────────────────────────────────
+function renderPripravaPanel(panel) {
+  const a = AppState.analysis;
+  if (!a) { panel.innerHTML = '<p class="phase-desc">Analýza dokumentu sa načítava...</p>'; return; }
+
+  panel.innerHTML = `
+    <div class="section-header">
+      <h2 class="section-title">📋 Príprava prípadu</h2>
+    </div>
+    <p class="phase-desc">${escapeHtml(a.zhrnutie || '')}</p>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab(this,'tab-zhrnutie')">Zhrnutie</button>
+      <button class="tab-btn" onclick="switchTab(this,'tab-rizika')">Riziká (${(a.rizika||[]).length})</button>
+      <button class="tab-btn" onclick="switchTab(this,'tab-klauzuly')">Klauzuly (${(a.klucoveKlauzuly||[]).length})</button>
+    </div>
+
+    <div id="tab-zhrnutie" class="tab-content active">
+      <div class="cards-grid">
+        <div class="card">
+          <div class="card-title">Typ dokumentu</div>
+          <div class="card-body">${escapeHtml(a.typDokumentu || '')}</div>
+        </div>
+        <div class="card">
+          <div class="card-title">Strany</div>
+          <div class="card-body">${(a.strany||[]).map(s => escapeHtml(s)).join('<br>')}</div>
+        </div>
+        ${(a.otvoreneOtazky||[]).length ? `
+        <div class="card">
+          <div class="card-title">Otvorené otázky</div>
+          <div class="card-body">${(a.otvoreneOtazky||[]).map(q => `• ${escapeHtml(q)}`).join('<br>')}</div>
+        </div>` : ''}
+      </div>
+    </div>
+
+    <div id="tab-rizika" class="tab-content">
+      <div class="cards-grid">
+        ${(a.rizika||[]).map(r => `
+          <div class="card">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+              <span class="card-title">${escapeHtml(r.nazov)}</span>
+              <span class="badge ${r.zavaznost==='kriticka'?'badge-danger':r.zavaznost==='stredna'?'badge-warning':'badge-accent'}">${escapeHtml(r.zavaznost)}</span>
+            </div>
+            <div class="card-body">${escapeHtml(r.popis)}</div>
+          </div>`).join('')}
+      </div>
+    </div>
+
+    <div id="tab-klauzuly" class="tab-content">
+      <div class="cards-grid">
+        ${(a.klucoveKlauzuly||[]).map(k => `
+          <div class="card">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+              <span class="card-title">${escapeHtml(k.nazov)}</span>
+              <span class="badge ${k.dolezitost==='vysoka'?'badge-danger':k.dolezitost==='stredna'?'badge-warning':'badge-accent'}">${escapeHtml(k.dolezitost)}</span>
+            </div>
+            <div class="card-body">${escapeHtml(k.popis)}</div>
+          </div>`).join('')}
+      </div>
+    </div>
+
+    <div class="actions-section">
+      <div class="actions-title">Akcie</div>
+      <div class="actions-grid">
+        <button class="btn-action" onclick="runPripravaAction('predpisy')">📚 Nájdi predpisy</button>
+        <button class="btn-action" onclick="runPripravaAction('rizika')">⚠️ Skontroluj riziká</button>
+        <button class="btn-action" onclick="runPripravaAction('checklist')">✅ Vytvor checklist</button>
+        <button class="btn-action" onclick="runPripravaAction('dokument')">📝 Navrhni ďalší dokument</button>
+        <button class="btn-action danger" onclick="runPripravaAction('protistrana')">⚔️ Simuluj protistranu</button>
+        <button class="btn-action" onclick="runPripravaAction('casePlan')">📋 Case Plan</button>
+      </div>
+    </div>`;
+}
+
+function switchTab(btn, tabId) {
+  const container = btn.closest('.phase-panel') || btn.closest('.modal-body') || document;
+  container.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  container.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById(tabId).classList.add('active');
+}
+
 console.log('CODEXIS Case Pilot loaded');
