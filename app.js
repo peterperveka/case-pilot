@@ -361,8 +361,12 @@ IP doložka: všetky diela vrátane tých mimo pracovného času patria zamestn�
 
 function loadExample(key) {
   const ex = EXAMPLES[key];
-  document.getElementById('case-name-input').value = ex.name;
+  AppState.caseName     = ex.name;
+  AppState.documentText = ex.text;
+  document.getElementById('case-name-input').value   = ex.name;
   document.getElementById('document-textarea').value = ex.text;
+  switchDocTab('text');
+  document.getElementById('doc-continue-btn').disabled = false;
 }
 
 // ── Init ───────────────────────────────────────────────────
@@ -393,6 +397,121 @@ function init() {
 }
 
 document.addEventListener('DOMContentLoaded', init);
+
+// ── Screen 1: Intake ───────────────────────────────────────
+function handleIntakeSubmit() {
+  const apiKey   = document.getElementById('api-key-input').value.trim();
+  const caseName = document.getElementById('case-name-input').value.trim();
+  const caseType = document.getElementById('case-type-select').value;
+  const errEl    = document.getElementById('intake-error');
+
+  if (!apiKey)   { errEl.textContent = 'Zadajte E-INFRA API kľúč'; errEl.hidden = false; return; }
+  if (!caseName) { errEl.textContent = 'Zadajte názov prípadu'; errEl.hidden = false; return; }
+  if (!caseType) { errEl.textContent = 'Vyberte typ dokumentu'; errEl.hidden = false; return; }
+  errEl.hidden = true;
+
+  AppState.apiKey   = apiKey;
+  AppState.caseName = caseName;
+  AppState.caseType = caseType;
+  saveState();
+
+  document.getElementById('doc-screen-title').textContent = caseName;
+  if (AppState.documentText) {
+    document.getElementById('document-textarea').value = AppState.documentText;
+    document.getElementById('doc-continue-btn').disabled = false;
+  }
+  showScreen('document');
+}
+
+// ── Screen 2: Document ─────────────────────────────────────
+function switchDocTab(tab) {
+  document.getElementById('doc-tab-btn-pdf').classList.toggle('active', tab === 'pdf');
+  document.getElementById('doc-tab-btn-text').classList.toggle('active', tab === 'text');
+  document.getElementById('doc-tab-pdf').classList.toggle('active', tab === 'pdf');
+  document.getElementById('doc-tab-text').classList.toggle('active', tab === 'text');
+}
+
+function onDocTextInput() {
+  const val = document.getElementById('document-textarea').value.trim();
+  AppState.documentText = val;
+  document.getElementById('doc-continue-btn').disabled = !val;
+}
+
+async function extractPdfText(file) {
+  const arrayBuffer = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+  const pages = [];
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const page = await pdf.getPage(i);
+    const content = await page.getTextContent();
+    pages.push(content.items.map(item => item.str).join(' '));
+  }
+  return pages.join('\n');
+}
+
+async function handlePdfUpload(file) {
+  if (!file) return;
+  const zone   = document.getElementById('upload-zone');
+  const status = document.getElementById('pdf-status');
+  zone.classList.remove('drag-over');
+  status.hidden = false;
+  status.textContent = 'Extrahujem text...';
+  status.style.color = 'var(--color-muted)';
+  try {
+    const text = await extractPdfText(file);
+    if (!text.trim()) throw new Error('PDF neobsahuje extrahovateľný text');
+    AppState.documentText = text;
+    status.textContent = `✅ ${file.name} (${text.length} znakov)`;
+    status.style.color = 'var(--color-accent)';
+    document.getElementById('doc-continue-btn').disabled = false;
+  } catch(e) {
+    status.textContent = `❌ ${e.message} — použite záložku "Vložiť text"`;
+    status.style.color = 'var(--color-danger)';
+  }
+}
+
+function handlePdfDrop(event) {
+  event.preventDefault();
+  document.getElementById('upload-zone').classList.remove('drag-over');
+  const file = event.dataTransfer.files[0];
+  if (file && file.type === 'application/pdf') handlePdfUpload(file);
+}
+
+async function handleDocumentContinue() {
+  const docText = AppState.documentText ||
+    document.getElementById('document-textarea').value.trim();
+  const errEl = document.getElementById('doc-error');
+  if (!docText) {
+    errEl.textContent = 'Vložte text dokumentu alebo nahrajte PDF';
+    errEl.hidden = false;
+    return;
+  }
+  AppState.documentText = docText;
+  saveState();
+
+  const btn = document.getElementById('doc-continue-btn');
+  btn.disabled = true;
+  btn.textContent = '⏳ Načítavam...';
+  errEl.hidden = true;
+
+  try {
+    const raw     = await callEinfraAPI(SYSTEM_QUESTIONS, USER_QUESTIONS(docText, AppState.caseType, []));
+    const cleaned = parseDeepseekResponse(raw).replace(/```json\s*/g, '').replace(/```\s*/g, '').trim();
+    const parsed  = JSON.parse(cleaned);
+    const firstQ  = parsed.done ? null : (parsed.question || null);
+    AppState.qaHistory = [];
+    saveState();
+    renderQuestionsScreen(firstQ);
+    document.getElementById('questions-screen-title').textContent = AppState.caseName;
+    showScreen('questions');
+  } catch(e) {
+    errEl.textContent = `Chyba: ${e.message}`;
+    errEl.hidden = false;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Pokračovať →';
+  }
+}
 
 // ── Phase definitions ──────────────────────────────────────
 const PHASES = [
