@@ -444,3 +444,228 @@ html, body {
 .phase-panel { animation: fadeIn 0.2s ease; }
 .btn-action { transition: border-color 0.15s, background 0.15s, transform 0.1s; }
 .btn-action:active { transform: scale(0.98); }
+
+/* ── Progress Bar ─────────────────────────────────────────── */
+.progress-bar-container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px 24px 8px;
+}
+
+.progress-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.progress-step-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--color-border);
+  background: var(--color-surface2);
+  color: var(--color-muted);
+  font-size: 12px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+}
+
+.progress-step-label {
+  font-size: 11px;
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+
+.progress-step.active .progress-step-dot {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #fff;
+}
+
+.progress-step.active .progress-step-label { color: var(--color-text); }
+
+.progress-step.done .progress-step-dot {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: #fff;
+}
+
+.progress-step.done .progress-step-label { color: var(--color-accent); }
+
+.progress-connector {
+  width: 48px;
+  height: 2px;
+  background: var(--color-border);
+  margin: 0 4px;
+  margin-bottom: 20px;
+  flex-shrink: 0;
+  transition: background 0.2s;
+}
+
+.progress-connector.done { background: var(--color-accent); }
+
+/* ── Upload Zone ──────────────────────────────────────────── */
+.upload-zone {
+  border: 2px dashed var(--color-border);
+  border-radius: var(--radius);
+  padding: 40px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+  text-align: center;
+}
+
+.upload-zone:hover, .upload-zone.drag-over {
+  border-color: var(--color-primary);
+  background: rgba(79, 142, 247, 0.04);
+}
+
+.upload-zone-icon { font-size: 32px; }
+.upload-zone-text { font-size: 14px; color: var(--color-muted); }
+.upload-status { font-size: 13px; margin-top: 4px; }
+
+/* ── Chat bubbles (Questions screen) ──────────────────────── */
+.chat-history {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 16px;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.chat-pair { display: flex; flex-direction: column; gap: 6px; }
+
+.chat-bubble {
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  font-size: 14px;
+  line-height: 1.5;
+  max-width: 85%;
+}
+
+.chat-bubble.ai {
+  background: var(--color-surface2);
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
+  align-self: flex-start;
+  border-bottom-left-radius: 2px;
+}
+
+.chat-bubble.user {
+  background: rgba(79, 142, 247, 0.12);
+  border: 1px solid rgba(79, 142, 247, 0.2);
+  color: var(--color-text);
+  align-self: flex-end;
+  border-bottom-right-radius: 2px;
+}
+
+.answer-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.answer-row .text-input { flex: 1; }
+
+/* ── Phase Cards Grid (Overview) ──────────────────────────── */
+.phase-cards-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+@media (max-width: 600px) { .phase-cards-grid { grid-template-columns: 1fr; } }
+
+.phase-card {
+  background: var(--color-surface2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: border-color 0.15s;
+}
+
+.phase-card:hover { border-color: var(--color-primary); }
+
+.phase-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.phase-card-title { font-size: 15px; font-weight: 600; }
+.phase-card-desc { font-size: 13px; color: var(--color-muted); line-height: 1.5; flex: 1; }
+.phase-card-done { font-size: 11px; font-weight: 600; color: var(--color-accent); background: rgba(34,197,94,0.12); border-radius: 4px; padding: 2px 8px; }
+
+/* ── Summary row (3 cards) ────────────────────────────────── */
+.summary-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+@media (max-width: 600px) { .summary-row { grid-template-columns: 1fr; } }
+
+/* ── Saved Results (Phase screens) ───────────────────────── */
+.action-item { display: flex; flex-direction: column; gap: 4px; }
+
+.saved-result {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.saved-result > summary {
+  padding: 8px 14px;
+  background: var(--color-surface2);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-muted);
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  user-select: none;
+}
+
+.saved-result > summary::-webkit-details-marker { display: none; }
+.saved-result > summary:hover { color: var(--color-text); }
+
+.summary-arrow { font-size: 10px; transition: transform 0.15s; display: inline-block; }
+.saved-result[open] > summary .summary-arrow { transform: rotate(90deg); }
+
+.saved-result-body {
+  padding: 14px 16px;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.saved-result-body h1, .saved-result-body h2, .saved-result-body h3 { color: var(--color-text); margin: 12px 0 6px; }
+.saved-result-body p { margin-bottom: 10px; color: var(--color-muted); }
+.saved-result-body ul, .saved-result-body ol { padding-left: 20px; margin-bottom: 10px; color: var(--color-muted); }
+.saved-result-body li { margin-bottom: 4px; }
+.saved-result-body table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 14px; }
+.saved-result-body th { background: var(--color-surface2); color: var(--color-text); font-weight: 600; padding: 7px 10px; border: 1px solid var(--color-border); text-align: left; }
+.saved-result-body td { padding: 7px 10px; border: 1px solid var(--color-border); color: var(--color-muted); vertical-align: top; }
+
+.regen-link {
+  font-size: 12px;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 4px;
+  color: var(--color-muted);
+  transition: color 0.15s;
+}
+.regen-link:hover { color: var(--color-text); }
