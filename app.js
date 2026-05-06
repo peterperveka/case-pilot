@@ -616,6 +616,112 @@ async function handleGenerateOverview() {
   }
 }
 
+// ── Screen 4: Overview ─────────────────────────────────────
+const PHASE_DESCS = {
+  priprava:  'Analýza dokumentu, identifikácia rizík a príprava stratégie prípadu.',
+  podanie:   'Formálne podanie žaloby a prvé procesné podania na súd.',
+  discovery: 'Zhromažďovanie dôkazov, výsluchy svedkov a výmena dokumentov.',
+  pretrial:  'Predbežné pojednávanie a podanie procesných návrhov (motions).',
+  hearing:   'Samotné súdne pojednávanie a záverečné argumenty.'
+};
+
+async function generateOverview() {
+  document.getElementById('overview-loading').hidden = false;
+  document.getElementById('overview-content').hidden = true;
+  document.getElementById('overview-case-title').textContent = AppState.caseName;
+  document.getElementById('overview-case-type').textContent  = AppState.caseType;
+
+  const docWithCtx = AppState.qaHistory.length
+    ? AppState.documentText + '\n\nDoplňujúci kontext:\n' +
+      AppState.qaHistory.map(({question, answer}) => `Q: ${question}\nA: ${answer}`).join('\n\n')
+    : AppState.documentText;
+
+  const rawAnalysis = await callEinfraAPI(SYSTEM_ANALYZE, USER_ANALYZE(AppState.documentText));
+  const cleanedAnalysis = parseDeepseekResponse(rawAnalysis)
+    .replace(/```json\s*/g, '').replace(/```\s*/g, '').trim();
+  AppState.analysis = JSON.parse(cleanedAnalysis);
+
+  const rawCasePlan = await callEinfraAPI(SYSTEM_CASEPLAN, USER_CASEPLAN(docWithCtx, AppState.analysis));
+  AppState.casePlan = parseDeepseekResponse(rawCasePlan);
+  AppState.phaseResults.priprava.casePlan = AppState.casePlan;
+  saveState();
+
+  renderOverviewScreen();
+}
+
+function renderOverviewScreen() {
+  const a = AppState.analysis;
+  if (!a) return;
+
+  document.getElementById('overview-case-title').textContent = AppState.caseName;
+  document.getElementById('overview-case-type').textContent  = AppState.caseType;
+  document.getElementById('overview-loading').hidden = true;
+  document.getElementById('overview-content').hidden = false;
+
+  // Summary cards
+  document.getElementById('summary-cards').innerHTML = `
+    <div class="card">
+      <div class="card-title">Typ dokumentu</div>
+      <div class="card-body">${escapeHtml(a.typDokumentu || '—')}</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Strany</div>
+      <div class="card-body">${(a.strany || []).map(s => escapeHtml(s)).join('<br>')}</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Najvyššie riziko</div>
+      <div class="card-body">${a.rizika && a.rizika[0]
+        ? `<span class="badge badge-danger">${escapeHtml(a.rizika[0].nazov)}</span><br>
+           <span style="font-size:12px;color:var(--color-muted)">${escapeHtml(a.rizika[0].popis)}</span>`
+        : '—'}</div>
+    </div>`;
+
+  // Phase cards — PHASES defined below, hoisted via const before this runs
+  const phaseGrid = document.getElementById('phase-cards-grid');
+  phaseGrid.innerHTML = PHASES.map(phase => {
+    const done = phaseIsDone(phase.id);
+    return `
+      <div class="phase-card">
+        <div class="phase-card-header">
+          <span class="phase-card-title">${phase.label}</span>
+          ${done ? '<span class="phase-card-done">✓ Hotovo</span>' : ''}
+        </div>
+        <p class="phase-card-desc">${PHASE_DESCS[phase.id]}</p>
+        <button class="btn-ghost" onclick="openPhase('${phase.id}')">Otvoriť fázu →</button>
+      </div>`;
+  }).join('');
+
+  // Case plan
+  if (AppState.casePlan) {
+    document.getElementById('case-plan-block').innerHTML = marked.parse(AppState.casePlan);
+  }
+
+  // Risks
+  document.getElementById('risks-grid').innerHTML = (a.rizika || []).map(r => `
+    <div class="card">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+        <span class="card-title">${escapeHtml(r.nazov)}</span>
+        <span class="badge ${r.zavaznost === 'kriticka' ? 'badge-danger' : r.zavaznost === 'stredna' ? 'badge-warning' : 'badge-accent'}">${escapeHtml(r.zavaznost)}</span>
+      </div>
+      <div class="card-body">${escapeHtml(r.popis)}</div>
+    </div>`).join('');
+}
+
+async function handleRegenerateOverview() {
+  AppState.analysis = null;
+  AppState.casePlan = null;
+  document.getElementById('overview-loading').hidden = false;
+  document.getElementById('overview-content').hidden = true;
+  try {
+    await generateOverview();
+  } catch(e) {
+    document.getElementById('overview-loading').hidden = true;
+    const c = document.getElementById('overview-content');
+    c.innerHTML = `<div class="error-msg">${escapeHtml(e.message)}</div>`;
+    c.hidden = false;
+  }
+}
+
 // ── Phase definitions ──────────────────────────────────────
 const PHASES = [
   { id: 'priprava',  label: '📋 Príprava'  },
