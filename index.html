@@ -10,8 +10,8 @@
 </head>
 <body>
 
-  <!-- Screen 1: Document input -->
-  <div id="screen-input" class="screen">
+  <!-- Screen 1: Intake -->
+  <div id="screen-intake" class="screen">
     <header class="app-header">
       <div class="logo">
         <span class="logo-dot"></span>
@@ -23,38 +23,145 @@
         <span id="api-status"></span>
       </div>
     </header>
+    <div class="progress-bar-container"></div>
     <main class="input-main">
       <div class="input-card">
         <h1 class="input-title">Nový prípad</h1>
         <label class="field-label" for="case-name-input">Názov prípadu</label>
         <input type="text" id="case-name-input" class="text-input" placeholder="napr. Novák vs. ABC s.r.o.">
-        <label class="field-label" for="document-textarea">Text dokumentu</label>
-        <textarea id="document-textarea" class="doc-textarea" placeholder="Vložte text zmluvy, žaloby alebo iného právneho dokumentu..."></textarea>
+        <label class="field-label" for="case-type-select">Typ dokumentu</label>
+        <select id="case-type-select" class="text-input">
+          <option value="">Vyberte typ...</option>
+          <option value="Kúpna zmluva">Kúpna zmluva</option>
+          <option value="Pracovná zmluva">Pracovná zmluva</option>
+          <option value="Žaloba">Žaloba</option>
+          <option value="Iné">Iné</option>
+        </select>
+        <button class="btn-primary btn-full" onclick="handleIntakeSubmit()">Začať prípad →</button>
+        <div id="intake-error" class="error-msg" hidden></div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Screen 2: Document -->
+  <div id="screen-document" class="screen" hidden>
+    <header class="app-header">
+      <button class="btn-ghost" onclick="showScreen('intake')">← Späť</button>
+      <div class="case-title" id="doc-screen-title"></div>
+      <div></div>
+    </header>
+    <div class="progress-bar-container"></div>
+    <main class="input-main">
+      <div class="input-card">
+        <h1 class="input-title">Nahrajte dokument</h1>
+        <div class="tabs">
+          <button class="tab-btn active" id="doc-tab-btn-pdf" onclick="switchDocTab('pdf')">📄 Nahrať PDF</button>
+          <button class="tab-btn" id="doc-tab-btn-text" onclick="switchDocTab('text')">✏️ Vložiť text</button>
+        </div>
+        <div id="doc-tab-pdf" class="tab-content active">
+          <div class="upload-zone" id="upload-zone"
+               onclick="document.getElementById('pdf-file-input').click()"
+               ondragover="event.preventDefault();this.classList.add('drag-over')"
+               ondragleave="this.classList.remove('drag-over')"
+               ondrop="handlePdfDrop(event)">
+            <div class="upload-zone-icon">📤</div>
+            <div class="upload-zone-text">Presuňte PDF sem alebo kliknite pre výber</div>
+            <div id="pdf-status" class="upload-status" hidden></div>
+          </div>
+          <input type="file" id="pdf-file-input" accept=".pdf" style="display:none"
+                 onchange="handlePdfUpload(this.files[0])">
+        </div>
+        <div id="doc-tab-text" class="tab-content">
+          <textarea id="document-textarea" class="doc-textarea"
+                    placeholder="Vložte text dokumentu..."
+                    oninput="onDocTextInput()"></textarea>
+        </div>
         <div class="example-btns">
           <span class="muted-label">Príklady:</span>
           <button class="btn-ghost" onclick="loadExample('kupna')">Kúpna zmluva</button>
           <button class="btn-ghost" onclick="loadExample('pracovna')">Pracovná zmluva</button>
         </div>
-        <button class="btn-primary btn-full" onclick="handleAnalyze()">
-          <span>🚀</span> Inicializovať prípad
+        <button class="btn-primary btn-full" id="doc-continue-btn" onclick="handleDocumentContinue()" disabled>
+          Pokračovať →
         </button>
-        <div id="input-error" class="error-msg" hidden></div>
+        <div id="doc-error" class="error-msg" hidden></div>
       </div>
     </main>
   </div>
 
-  <!-- Screen 2: Timeline + phase panel -->
-  <div id="screen-timeline" class="screen" hidden>
+  <!-- Screen 3: Questions -->
+  <div id="screen-questions" class="screen" hidden>
     <header class="app-header">
-      <button class="btn-ghost" onclick="showScreen('input')">← Späť</button>
+      <button class="btn-ghost" onclick="showScreen('document')">← Späť</button>
+      <div class="case-title" id="questions-screen-title"></div>
+      <div></div>
+    </header>
+    <div class="progress-bar-container"></div>
+    <main class="input-main">
+      <div class="input-card" style="max-width:700px">
+        <h1 class="input-title">Doplňujúce otázky</h1>
+        <p class="phase-desc">AI kladie otázky na základe vášho dokumentu pre lepší kontext.</p>
+        <div id="chat-history" class="chat-history"></div>
+        <div id="question-block">
+          <div id="current-question" class="chat-bubble ai"></div>
+          <div class="answer-row">
+            <input type="text" id="answer-input" class="text-input" placeholder="Vaša odpoveď...">
+            <button class="btn-primary" onclick="handleAnswer()">Odpovedať</button>
+          </div>
+        </div>
+        <div id="generate-btn-container" hidden>
+          <button class="btn-primary btn-full" onclick="handleGenerateOverview()">🧠 Generovať prehľad</button>
+        </div>
+        <div id="questions-loading" class="modal-loading" hidden>
+          <div class="spinner"></div>
+          <span id="questions-loading-text">Načítavam otázku...</span>
+        </div>
+        <button class="btn-ghost" onclick="handleSkipQuestions()" style="margin-top:8px">Preskočiť otázky</button>
+        <div id="questions-error" class="error-msg" hidden></div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Screen 4: Overview -->
+  <div id="screen-overview" class="screen" hidden>
+    <header class="app-header">
+      <button class="btn-ghost" onclick="showScreen('intake')">← Nový prípad</button>
       <div class="case-title">
         <span>📁</span>
-        <span id="case-title-label">Prípad</span>
+        <span id="overview-case-title"></span>
+        <span id="overview-case-type" class="badge badge-muted" style="margin-left:4px"></span>
       </div>
+      <button class="btn-ghost" onclick="handleRegenerateOverview()">🔄 Regenerovať</button>
+    </header>
+    <main class="timeline-main">
+      <div id="overview-loading" class="modal-loading" style="padding:60px 0">
+        <div class="spinner"></div>
+        <span>Generujem prehľad prípadu...</span>
+      </div>
+      <div id="overview-content" hidden>
+        <div class="summary-row" id="summary-cards"></div>
+        <div class="section-header" style="margin-top:28px">
+          <h2 class="section-title">Plán prípadu</h2>
+        </div>
+        <div class="phase-cards-grid" id="phase-cards-grid"></div>
+        <div id="case-plan-block" class="modal-content"
+             style="margin-top:20px;background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius);padding:20px"></div>
+        <div class="section-header" style="margin-top:24px">
+          <h2 class="section-title">Riziká</h2>
+        </div>
+        <div class="cards-grid" id="risks-grid"></div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Screen 5: Phase -->
+  <div id="screen-phase" class="screen" hidden>
+    <header class="app-header">
+      <button class="btn-ghost" onclick="showScreen('overview')">← Prehľad</button>
+      <div class="case-title" id="phase-header-title"></div>
       <div></div>
     </header>
     <main class="timeline-main">
-      <nav id="phase-timeline" class="phase-timeline"></nav>
       <section id="phase-panel" class="phase-panel"></section>
     </main>
   </div>
@@ -80,6 +187,7 @@
     </div>
   </div>
 
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
   <script src="app.js"></script>
