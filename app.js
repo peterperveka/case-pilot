@@ -748,6 +748,27 @@ function renderPhasePanel(phaseId) {
   }
 }
 
+// ── Screen 5: Phase screens ────────────────────────────────
+function openPhase(phaseId) {
+  AppState.currentPhase = phaseId;
+  const phase = PHASES.find(p => p.id === phaseId);
+  document.getElementById('phase-header-title').innerHTML =
+    `<span>${phase.label}</span><span class="muted-label" style="margin-left:8px;font-size:13px">${escapeHtml(AppState.caseName)}</span>`;
+  showScreen('phase');
+  renderPhasePanel(phaseId);
+  const results = AppState.phaseResults[phaseId] || {};
+  Object.entries(results).forEach(([actionType, markdown]) => {
+    if (markdown) updateSavedResult(phaseId, actionType, markdown);
+  });
+}
+
+function updateSavedResult(phaseId, actionType, markdown) {
+  const el = document.getElementById(`saved-${phaseId}-${actionType}`);
+  if (!el) return;
+  el.hidden = false;
+  el.querySelector('.saved-result-body').innerHTML = marked.parse(markdown);
+}
+
 // ── Príprava panel ─────────────────────────────────────────
 function renderPripravaPanel(panel) {
   const a = AppState.analysis;
@@ -812,12 +833,21 @@ function renderPripravaPanel(panel) {
     <div class="actions-section">
       <div class="actions-title">Akcie</div>
       <div class="actions-grid">
-        <button class="btn-action" onclick="runPripravaAction('predpisy')">📚 Nájdi predpisy</button>
-        <button class="btn-action" onclick="runPripravaAction('rizika')">⚠️ Skontroluj riziká</button>
-        <button class="btn-action" onclick="runPripravaAction('checklist')">✅ Vytvor checklist</button>
-        <button class="btn-action" onclick="runPripravaAction('dokument')">📝 Navrhni ďalší dokument</button>
-        <button class="btn-action danger" onclick="runPripravaAction('protistrana')">⚔️ Simuluj protistranu</button>
-        <button class="btn-action" onclick="runPripravaAction('casePlan')">📋 Case Plan</button>
+        ${[
+          { key: 'predpisy',    label: '📚 Nájdi predpisy' },
+          { key: 'rizika',      label: '⚠️ Skontroluj riziká' },
+          { key: 'checklist',   label: '✅ Vytvor checklist' },
+          { key: 'dokument',    label: '📝 Navrhni ďalší dokument' },
+          { key: 'protistrana', label: '⚔️ Simuluj protistranu', danger: true },
+          { key: 'casePlan',    label: '📋 Case Plan' }
+        ].map(a => `
+          <div class="action-item">
+            <button class="btn-action${a.danger ? ' danger' : ''}" onclick="runPripravaAction('${a.key}')">${a.label}</button>
+            <details class="saved-result" id="saved-priprava-${a.key}" hidden>
+              <summary>Zobraziť výsledok <span class="regen-link" onclick="event.stopPropagation();runPripravaAction('${a.key}')">🔄</span><span class="summary-arrow"> ▶</span></summary>
+              <div class="saved-result-body"></div>
+            </details>
+          </div>`).join('')}
       </div>
     </div>`;
 }
@@ -869,6 +899,7 @@ async function runPripravaAction(actionType) {
         AppState.phaseResults.priprava[actionType] = result;
       }
       saveState();
+      updateSavedResult('priprava', actionType, result);
       renderMarkdownModal(result);
     } catch(e) {
       showModalError(e.message);
@@ -889,8 +920,17 @@ function renderPodaniePanel(panel) {
     <div class="actions-section">
       <div class="actions-title">Akcie</div>
       <div class="actions-grid">
-        <button class="btn-action" onclick="runPodanieAction('zialoba')">📄 Navrhni žalobu</button>
-        <button class="btn-action danger" onclick="runPodanieAction('protistrana')">⚔️ Simuluj vyjadrenie žalovaného</button>
+        ${[
+          { key: 'zialoba',     label: '📄 Navrhni žalobu' },
+          { key: 'protistrana', label: '⚔️ Simuluj vyjadrenie žalovaného', danger: true }
+        ].map(a => `
+          <div class="action-item">
+            <button class="btn-action${a.danger ? ' danger' : ''}" onclick="runPodanieAction('${a.key}')">${a.label}</button>
+            <details class="saved-result" id="saved-podanie-${a.key}" hidden>
+              <summary>Zobraziť výsledok <span class="regen-link" onclick="event.stopPropagation();runPodanieAction('${a.key}')">🔄</span><span class="summary-arrow"> ▶</span></summary>
+              <div class="saved-result-body"></div>
+            </details>
+          </div>`).join('')}
       </div>
     </div>`;
 }
@@ -915,6 +955,7 @@ async function runPodanieAction(actionType) {
       const result = parseDeepseekResponse(raw);
       AppState.phaseResults.podanie[actionType] = result;
       saveState();
+      updateSavedResult('podanie', actionType, result);
       renderMarkdownModal(result);
     } catch(e) {
       showModalError(e.message);
@@ -935,8 +976,17 @@ function renderDiscoveryPanel(panel) {
     <div class="actions-section">
       <div class="actions-title">Akcie</div>
       <div class="actions-grid">
-        <button class="btn-action" onclick="runDiscoveryAction('discovery')">🔍 Navrhni zber dôkazov</button>
-        <button class="btn-action danger" onclick="runDiscoveryAction('protistrana')">⚔️ Odhadni dôkazy protistrany</button>
+        ${[
+          { key: 'discovery',   label: '🔍 Navrhni zber dôkazov' },
+          { key: 'protistrana', label: '⚔️ Odhadni dôkazy protistrany', danger: true }
+        ].map(a => `
+          <div class="action-item">
+            <button class="btn-action${a.danger ? ' danger' : ''}" onclick="runDiscoveryAction('${a.key}')">${a.label}</button>
+            <details class="saved-result" id="saved-discovery-${a.key}" hidden>
+              <summary>Zobraziť výsledok <span class="regen-link" onclick="event.stopPropagation();runDiscoveryAction('${a.key}')">🔄</span><span class="summary-arrow"> ▶</span></summary>
+              <div class="saved-result-body"></div>
+            </details>
+          </div>`).join('')}
       </div>
     </div>`;
 }
@@ -961,6 +1011,7 @@ async function runDiscoveryAction(actionType) {
       const result = parseDeepseekResponse(raw);
       AppState.phaseResults.discovery[actionType] = result;
       saveState();
+      updateSavedResult('discovery', actionType, result);
       renderMarkdownModal(result);
     } catch(e) {
       showModalError(e.message);
@@ -981,8 +1032,17 @@ function renderPretrialPanel(panel) {
     <div class="actions-section">
       <div class="actions-title">Akcie</div>
       <div class="actions-grid">
-        <button class="btn-action" onclick="runPretrialAction('pretrial')">⚖️ Navrhni motions</button>
-        <button class="btn-action danger" onclick="runPretrialAction('protistrana')">⚔️ Simuluj motions protistrany</button>
+        ${[
+          { key: 'pretrial',    label: '⚖️ Navrhni motions' },
+          { key: 'protistrana', label: '⚔️ Simuluj motions protistrany', danger: true }
+        ].map(a => `
+          <div class="action-item">
+            <button class="btn-action${a.danger ? ' danger' : ''}" onclick="runPretrialAction('${a.key}')">${a.label}</button>
+            <details class="saved-result" id="saved-pretrial-${a.key}" hidden>
+              <summary>Zobraziť výsledok <span class="regen-link" onclick="event.stopPropagation();runPretrialAction('${a.key}')">🔄</span><span class="summary-arrow"> ▶</span></summary>
+              <div class="saved-result-body"></div>
+            </details>
+          </div>`).join('')}
       </div>
     </div>`;
 }
@@ -1007,6 +1067,7 @@ async function runPretrialAction(actionType) {
       const result = parseDeepseekResponse(raw);
       AppState.phaseResults.pretrial[actionType] = result;
       saveState();
+      updateSavedResult('pretrial', actionType, result);
       renderMarkdownModal(result);
     } catch(e) {
       showModalError(e.message);
@@ -1035,8 +1096,17 @@ function renderHearingPanel(panel) {
     <div class="actions-section">
       <div class="actions-title">Akcie</div>
       <div class="actions-grid">
-        <button class="btn-action" onclick="runHearingAction('hearing')">🎤 Analyzuj pojednávanie</button>
-        <button class="btn-action danger" onclick="runHearingAction('protistrana')">⚔️ Simuluj protistranu</button>
+        ${[
+          { key: 'hearing',     label: '🎤 Analyzuj pojednávanie' },
+          { key: 'protistrana', label: '⚔️ Simuluj protistranu', danger: true }
+        ].map(a => `
+          <div class="action-item">
+            <button class="btn-action${a.danger ? ' danger' : ''}" onclick="runHearingAction('${a.key}')">${a.label}</button>
+            <details class="saved-result" id="saved-hearing-${a.key}" hidden>
+              <summary>Zobraziť výsledok <span class="regen-link" onclick="event.stopPropagation();runHearingAction('${a.key}')">🔄</span><span class="summary-arrow"> ▶</span></summary>
+              <div class="saved-result-body"></div>
+            </details>
+          </div>`).join('')}
       </div>
     </div>`;
 }
@@ -1073,6 +1143,7 @@ async function runHearingAction(actionType) {
       const result = parseDeepseekResponse(raw);
       AppState.phaseResults.hearing[actionType] = result;
       saveState();
+      updateSavedResult('hearing', actionType, result);
       renderMarkdownModal(result);
     } catch(e) {
       showModalError(e.message);
