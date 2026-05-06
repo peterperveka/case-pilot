@@ -104,14 +104,22 @@ Pre každý návrh uveď: názov, právny základ, odporúčaný obsah, odhadova
 Formátuj ako Markdown: ## Odporúčané návrhy, ## Rizikové návrhy (nízka šanca), ## Stratégia.
 Kontext prípadu: ${phaseCtx}`;
 
+const SYSTEM_QUESTIONS = `Si právny asistent zbierajúci kontext k prípadu. Kladieš jednu stručnú otázku naraz, aby si doplnil chýbajúci kontext pre právny prípad. Keď máš dostatok kontextu (maximálne 5 otázok), vráť {"done":true}. Inak vráť {"question":"..."} — iba validný JSON, žiadny iný text.`;
+const USER_QUESTIONS = (doc, caseType, history) => {
+  const qa = history.map(({question, answer}) => `Q: ${question}\nA: ${answer}`).join('\n\n');
+  return `Typ prípadu: ${caseType}\n\nDokument:\n${doc}\n\n${qa ? 'Doterajší rozhovor:\n' + qa : ''}`;
+};
+
 // ── AppState ───────────────────────────────────────────────
 const AppState = {
   apiKey: '',
   caseName: '',
+  caseType: '',
   documentText: '',
+  qaHistory: [],
   analysis: null,
   casePlan: null,
-  currentScreen: 'input',
+  currentScreen: 'intake',
   currentPhase: 'priprava',
   hearingTranscript: '',
   lastReasoning: '',
@@ -130,13 +138,15 @@ function saveState() {
     localStorage.setItem('codexis_state', JSON.stringify({
       apiKey:            AppState.apiKey,
       caseName:          AppState.caseName,
+      caseType:          AppState.caseType,
       documentText:      AppState.documentText,
+      qaHistory:         AppState.qaHistory,
       analysis:          AppState.analysis,
       casePlan:          AppState.casePlan,
       hearingTranscript: AppState.hearingTranscript,
       phaseResults:      AppState.phaseResults
     }));
-  } catch(e) { /* sandbox fallback — session only */ }
+  } catch(e) {}
 }
 
 function loadState() {
@@ -157,33 +167,47 @@ function parseDeepseekResponse(raw) {
 function getPhaseContext(phaseId) {
   const ctx = [];
   if (AppState.analysis) ctx.push(`Analýza dokumentu: ${JSON.stringify(AppState.analysis)}`);
+  if (AppState.qaHistory.length) {
+    const qa = AppState.qaHistory.map(({question, answer}) => `Q: ${question}\nA: ${answer}`).join('\n\n');
+    ctx.push(`Kontext z úvodného pohovoru:\n${qa}`);
+  }
   if (AppState.phaseResults.priprava.casePlan) ctx.push(`Case Plan: ${AppState.phaseResults.priprava.casePlan}`);
   const order = ['priprava', 'podanie', 'discovery', 'pretrial', 'hearing'];
   const idx = order.indexOf(phaseId);
   order.slice(1, idx).forEach(pid => {
     const r = AppState.phaseResults[pid];
-    if (r.zialoba)    ctx.push(`Žaloba: ${r.zialoba}`);
-    if (r.discovery)  ctx.push(`Discovery výsledky: ${r.discovery}`);
-    if (r.pretrial)   ctx.push(`Pre-trial návrhy: ${r.pretrial}`);
+    if (r.zialoba)   ctx.push(`Žaloba: ${r.zialoba}`);
+    if (r.discovery) ctx.push(`Discovery výsledky: ${r.discovery}`);
+    if (r.pretrial)  ctx.push(`Pre-trial návrhy: ${r.pretrial}`);
   });
   return ctx.join('\n\n');
 }
 
 // ── Screen navigation ──────────────────────────────────────
-function showScreen(name) {
-  document.querySelectorAll('.screen').forEach(s => s.hidden = true);
-  document.getElementById(`screen-${name}`).hidden = false;
-  AppState.currentScreen = name;
+const SCREEN_STEPS = { intake: 1, document: 2, questions: 3, overview: 4 };
+
+function renderProgressBar(step) {
+  const labels = ['Prípad', 'Dokument', 'Otázky', 'Prehľad'];
+  const html = labels.map((label, i) => {
+    const s = i + 1;
+    const cls = s < step ? 'done' : s === step ? 'active' : '';
+    const dot = s < step ? '✓' : String(s);
+    const conn = i < labels.length - 1
+      ? `<div class="progress-connector ${s < step ? 'done' : ''}"></div>`
+      : '';
+    return `<div class="progress-step ${cls}">
+      <div class="progress-step-dot">${dot}</div>
+      <div class="progress-step-label">${label}</div>
+    </div>${conn}`;
+  }).join('');
+  document.querySelectorAll('.progress-bar-container').forEach(c => { c.innerHTML = html; });
 }
 
-// ── Error display ──────────────────────────────────────────
-function showInputError(msg) {
-  const el = document.getElementById('input-error');
-  el.textContent = msg;
-  el.hidden = false;
-}
-function hideInputError() {
-  document.getElementById('input-error').hidden = true;
+function showScreen(name) {
+  document.querySelectorAll('.screen').forEach(s => { s.hidden = true; });
+  document.getElementById(`screen-${name}`).hidden = false;
+  AppState.currentScreen = name;
+  if (SCREEN_STEPS[name]) renderProgressBar(SCREEN_STEPS[name]);
 }
 
 // ── Modal ──────────────────────────────────────────────────
@@ -344,49 +368,27 @@ function loadExample(key) {
 // ── Init ───────────────────────────────────────────────────
 function init() {
   loadState();
-  if (AppState.apiKey)       document.getElementById('api-key-input').value = AppState.apiKey;
-  if (AppState.caseName)     document.getElementById('case-name-input').value = AppState.caseName;
-  if (AppState.documentText) document.getElementById('document-textarea').value = AppState.documentText;
-
+  if (AppState.apiKey) document.getElementById('api-key-input').value = AppState.apiKey;
   document.getElementById('api-key-input').addEventListener('change', e => {
     AppState.apiKey = e.target.value.trim();
     saveState();
   });
-}
+  pdfjsLib.GlobalWorkerOptions.workerSrc =
+    'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
-// ── Analyze document ───────────────────────────────────────
-async function handleAnalyze() {
-  hideInputError();
-  const apiKey  = document.getElementById('api-key-input').value.trim();
-  const caseName = document.getElementById('case-name-input').value.trim();
-  const docText  = document.getElementById('document-textarea').value.trim();
-
-  if (!apiKey)  { showInputError('Zadajte E-INFRA API kľúč'); return; }
-  if (!docText) { showInputError('Vložte text dokumentu'); return; }
-
-  AppState.apiKey       = apiKey;
-  AppState.caseName     = caseName || 'Nový prípad';
-  AppState.documentText = docText;
-
-  const btn = document.querySelector('#screen-input .btn-primary');
-  btn.disabled = true;
-  btn.textContent = '⏳ Analyzujem...';
-
-  try {
-    const raw     = await callEinfraAPI(SYSTEM_ANALYZE, USER_ANALYZE(docText));
-    const cleaned = parseDeepseekResponse(raw)
-      .replace(/```json\s*/g, '').replace(/```\s*/g, '').trim();
-    const analysis = JSON.parse(cleaned);
-    AppState.analysis     = analysis;
-    AppState.currentPhase = 'priprava';
-    saveState();
-    renderTimeline();
-    showScreen('timeline');
-  } catch(e) {
-    showInputError(`Chyba: ${e.message}`);
-  } finally {
-    btn.disabled = false;
-    btn.innerHTML = '<span>🚀</span> Inicializovať prípad';
+  if (AppState.analysis) {
+    renderOverviewScreen();
+    showScreen('overview');
+  } else if (AppState.documentText) {
+    if (AppState.caseName) document.getElementById('case-name-input').value = AppState.caseName;
+    if (AppState.caseType) document.getElementById('case-type-select').value = AppState.caseType;
+    document.getElementById('document-textarea').value = AppState.documentText;
+    document.getElementById('doc-continue-btn').disabled = false;
+    showScreen('document');
+  } else {
+    if (AppState.caseName) document.getElementById('case-name-input').value = AppState.caseName;
+    if (AppState.caseType) document.getElementById('case-type-select').value = AppState.caseType;
+    showScreen('intake');
   }
 }
 
@@ -406,34 +408,6 @@ function phaseIsDone(phaseId) {
   return r && Object.keys(r).length > 0;
 }
 
-function renderTimeline() {
-  document.getElementById('case-title-label').textContent = `Prípad: ${AppState.caseName}`;
-  const nav = document.getElementById('phase-timeline');
-  nav.innerHTML = '';
-  PHASES.forEach((phase, i) => {
-    const step = document.createElement('div');
-    step.className = 'phase-step';
-    const btn = document.createElement('button');
-    btn.className = 'phase-btn';
-    if (phase.id === AppState.currentPhase) btn.classList.add('active');
-    else if (phaseIsDone(phase.id)) btn.classList.add('done');
-    btn.textContent = phase.label;
-    btn.onclick = () => switchPhase(phase.id);
-    step.appendChild(btn);
-    if (i < PHASES.length - 1) {
-      const conn = document.createElement('div');
-      conn.className = 'phase-connector';
-      step.appendChild(conn);
-    }
-    nav.appendChild(step);
-  });
-  renderPhasePanel(AppState.currentPhase);
-}
-
-function switchPhase(phaseId) {
-  AppState.currentPhase = phaseId;
-  renderTimeline();
-}
 
 function renderPhasePanel(phaseId) {
   const panel = document.getElementById('phase-panel');
@@ -563,12 +537,10 @@ async function runPripravaAction(actionType) {
       if (actionType === 'casePlan') {
         AppState.casePlan = result;
         AppState.phaseResults.priprava.casePlan = result;
-        saveState();
-        renderTimeline();
       } else {
         AppState.phaseResults.priprava[actionType] = result;
-        saveState();
       }
+      saveState();
       renderMarkdownModal(result);
     } catch(e) {
       showModalError(e.message);
