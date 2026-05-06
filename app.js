@@ -513,6 +513,109 @@ async function handleDocumentContinue() {
   }
 }
 
+// ── Screen 3: Questions ────────────────────────────────────
+function renderQuestionsScreen(firstQuestion) {
+  document.getElementById('chat-history').innerHTML = '';
+  const qBlock    = document.getElementById('question-block');
+  const genBtn    = document.getElementById('generate-btn-container');
+  const loadingEl = document.getElementById('questions-loading');
+  const errEl     = document.getElementById('questions-error');
+  errEl.hidden = true;
+  loadingEl.hidden = true;
+
+  if (!firstQuestion) {
+    qBlock.hidden = true;
+    genBtn.hidden = false;
+    return;
+  }
+  qBlock.hidden = false;
+  genBtn.hidden = true;
+  document.getElementById('current-question').textContent = firstQuestion;
+  document.getElementById('answer-input').value = '';
+  const input = document.getElementById('answer-input');
+  input.onkeydown = (e) => { if (e.key === 'Enter') handleAnswer(); };
+}
+
+function renderChatHistory() {
+  const history = document.getElementById('chat-history');
+  history.innerHTML = AppState.qaHistory.map(({question, answer}) => `
+    <div class="chat-pair">
+      <div class="chat-bubble ai">${escapeHtml(question)}</div>
+      <div class="chat-bubble user">${escapeHtml(answer)}</div>
+    </div>`).join('');
+  history.scrollTop = history.scrollHeight;
+}
+
+async function handleAnswer() {
+  const input  = document.getElementById('answer-input');
+  const answer = input.value.trim();
+  if (!answer) return;
+
+  const currentQ = document.getElementById('current-question').textContent;
+  AppState.qaHistory.push({ question: currentQ, answer });
+  saveState();
+  renderChatHistory();
+
+  input.value = '';
+  input.disabled = true;
+  document.getElementById('question-block').hidden = true;
+  document.getElementById('questions-loading').hidden = false;
+  document.getElementById('questions-error').hidden = true;
+
+  if (AppState.qaHistory.length >= 5) {
+    showGenerateButton();
+    return;
+  }
+
+  try {
+    const raw     = await callEinfraAPI(SYSTEM_QUESTIONS, USER_QUESTIONS(AppState.documentText, AppState.caseType, AppState.qaHistory));
+    const cleaned = parseDeepseekResponse(raw).replace(/```json\s*/g, '').replace(/```\s*/g, '').trim();
+    const parsed  = JSON.parse(cleaned);
+
+    document.getElementById('questions-loading').hidden = true;
+
+    if (parsed.done || !parsed.question) {
+      showGenerateButton();
+    } else {
+      document.getElementById('question-block').hidden = false;
+      document.getElementById('current-question').textContent = parsed.question;
+      input.disabled = false;
+      input.focus();
+    }
+  } catch(e) {
+    document.getElementById('questions-loading').hidden = true;
+    document.getElementById('questions-error').textContent = `Chyba: ${e.message}`;
+    document.getElementById('questions-error').hidden = false;
+    document.getElementById('question-block').hidden = false;
+    input.disabled = false;
+  }
+}
+
+function showGenerateButton() {
+  document.getElementById('question-block').hidden = true;
+  document.getElementById('questions-loading').hidden = true;
+  document.getElementById('generate-btn-container').hidden = false;
+}
+
+function handleSkipQuestions() {
+  showGenerateButton();
+}
+
+async function handleGenerateOverview() {
+  const btn = document.getElementById('generate-btn-container').querySelector('button');
+  btn.disabled = true;
+  btn.textContent = '⏳ Generujem...';
+  try {
+    await generateOverview();
+    showScreen('overview');
+  } catch(e) {
+    document.getElementById('questions-error').textContent = `Chyba: ${e.message}`;
+    document.getElementById('questions-error').hidden = false;
+    btn.disabled = false;
+    btn.textContent = '🧠 Generovať prehľad';
+  }
+}
+
 // ── Phase definitions ──────────────────────────────────────
 const PHASES = [
   { id: 'priprava',  label: '📋 Príprava'  },
