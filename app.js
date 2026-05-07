@@ -1,9 +1,12 @@
 // CODEXIS Case Pilot — app.js
 
+// ── API key ────────────────────────────────────────────────
+const API_KEY = 'VLOZ_SEM_API_KLUC';
+
 // ── Prompt constants ───────────────────────────────────────
 const SYSTEM_ANALYZE = `Si právny AI asistent pre CODEXIS českú a slovensko-českú databázu práva.
 Analyzuješ právne dokumenty a vraciaš štruktúrovanú analýzu v JSON formáte.
-Odpovedaj VÝHRADNE validným JSON objektom, žiadny iný text.`;
+Odpovedaj VÝHRADNE validným JSON objektom — žiadny iný text, žiadne \`\`\`json\`\`\` obaly.`;
 
 const USER_ANALYZE = (doc) => `Analyzuj nasledujúci právny dokument a vráť JSON v tejto presnej štruktúre:
 {
@@ -104,7 +107,14 @@ Pre každý návrh uveď: názov, právny základ, odporúčaný obsah, odhadova
 Formátuj ako Markdown: ## Odporúčané návrhy, ## Rizikové návrhy (nízka šanca), ## Stratégia.
 Kontext prípadu: ${phaseCtx}`;
 
-const SYSTEM_QUESTIONS = `Si právny asistent zbierajúci kontext k prípadu. Kladieš jednu stručnú otázku naraz, aby si doplnil chýbajúci kontext pre právny prípad. Keď máš dostatok kontextu (maximálne 5 otázok), vráť {"done":true}. Inak vráť {"question":"..."} — iba validný JSON, žiadny iný text.`;
+const SYSTEM_QUESTIONS = `Si právny asistent. Kladieš doplňujúce otázky k právnemu prípadu, presne jednu naraz.
+
+Pravidlá:
+- Pýtaj sa iba na informácie chýbajúce v dokumente, ktoré sú kľúčové pre prípad
+- Maximálne 5 otázok celkovo
+- Keď máš dostatok kontextu alebo bol dosiahnutý limit, vráť: {"done":true}
+- Inak vráť: {"question":"otázka v slovenčine alebo češtine"}
+- IBA validný JSON, žiadny iný text, žiadne \`\`\`json\`\`\` obaly`;
 const USER_QUESTIONS = (doc, caseType, history) => {
   const qa = history.map(({question, answer}) => `Q: ${question}\nA: ${answer}`).join('\n\n');
   return `Typ prípadu: ${caseType}\n\nDokument:\n${doc}\n\n${qa ? 'Doterajší rozhovor:\n' + qa : ''}`;
@@ -136,7 +146,6 @@ const AppState = {
 function saveState() {
   try {
     localStorage.setItem('codexis_state', JSON.stringify({
-      apiKey:            AppState.apiKey,
       caseName:          AppState.caseName,
       caseType:          AppState.caseType,
       documentText:      AppState.documentText,
@@ -264,8 +273,7 @@ function escapeHtml(str) {
 }
 
 // ── E-INFRA API ────────────────────────────────────────────
-async function callEinfraAPI(systemPrompt, userPrompt) {
-  if (!AppState.apiKey) throw new Error('API kľúč nie je zadaný');
+async function callEinfraAPI(systemPrompt, userPrompt, model = 'thinker') {
   const response = await fetch('https://llm.ai.e-infra.cz/v1/chat/completions', {
     method: 'POST',
     headers: {
@@ -273,7 +281,7 @@ async function callEinfraAPI(systemPrompt, userPrompt) {
       'Authorization': `Bearer ${AppState.apiKey}`
     },
     body: JSON.stringify({
-      model: 'thinker',
+      model,
       messages: [
         { role: 'system', content: systemPrompt },
         { role: 'user',   content: userPrompt }
@@ -292,43 +300,6 @@ async function callEinfraAPI(systemPrompt, userPrompt) {
   }
   const data = await response.json();
   return data.choices[0].message.content;
-}
-
-// ── API key test ───────────────────────────────────────────
-async function testApiKey() {
-  const apiKey = document.getElementById('api-key-input').value.trim();
-  const statusEl = document.getElementById('api-status');
-  const btn = document.getElementById('api-test-btn');
-  if (!apiKey) { statusEl.textContent = '⚠️ Zadajte kľúč'; statusEl.style.color = 'var(--color-warning)'; return; }
-
-  btn.disabled = true;
-  btn.textContent = '...';
-  statusEl.textContent = '';
-
-  try {
-    const response = await fetch('https://llm.ai.e-infra.cz/v1/models', {
-      headers: { 'Authorization': `Bearer ${apiKey}` }
-    });
-    if (!response.ok) {
-      let detail = response.status;
-      try { const b = await response.json(); detail = b.error?.message || b.message || response.status; } catch(e) {}
-      statusEl.textContent = `❌ ${detail}`;
-      statusEl.style.color = 'var(--color-danger)';
-      return;
-    }
-    const data = await response.json();
-    const models = (data.data || []).map(m => m.id);
-    AppState.apiKey = apiKey;
-    saveState();
-    statusEl.style.color = 'var(--color-accent)';
-    statusEl.textContent = `✅ OK — modely: ${models.join(', ')}`;
-  } catch(e) {
-    statusEl.textContent = `❌ ${e.message}`;
-    statusEl.style.color = 'var(--color-danger)';
-  } finally {
-    btn.disabled = false;
-    btn.textContent = 'Overiť kľúč';
-  }
 }
 
 // ── Example documents ──────────────────────────────────────
@@ -372,11 +343,7 @@ function loadExample(key) {
 // ── Init ───────────────────────────────────────────────────
 function init() {
   loadState();
-  if (AppState.apiKey) document.getElementById('api-key-input').value = AppState.apiKey;
-  document.getElementById('api-key-input').addEventListener('change', e => {
-    AppState.apiKey = e.target.value.trim();
-    saveState();
-  });
+  AppState.apiKey = API_KEY;
   pdfjsLib.GlobalWorkerOptions.workerSrc =
     'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
@@ -495,7 +462,7 @@ async function handleDocumentContinue() {
   errEl.hidden = true;
 
   try {
-    const raw     = await callEinfraAPI(SYSTEM_QUESTIONS, USER_QUESTIONS(docText, AppState.caseType, []));
+    const raw     = await callEinfraAPI(SYSTEM_QUESTIONS, USER_QUESTIONS(docText, AppState.caseType, []), 'Mini');
     const cleaned = parseDeepseekResponse(raw).replace(/```json\s*/g, '').replace(/```\s*/g, '').trim();
     const parsed  = JSON.parse(cleaned);
     const firstQ  = parsed.done ? null : (parsed.question || null);
@@ -568,7 +535,7 @@ async function handleAnswer() {
   }
 
   try {
-    const raw     = await callEinfraAPI(SYSTEM_QUESTIONS, USER_QUESTIONS(AppState.documentText, AppState.caseType, AppState.qaHistory));
+    const raw     = await callEinfraAPI(SYSTEM_QUESTIONS, USER_QUESTIONS(AppState.documentText, AppState.caseType, AppState.qaHistory), 'Mini');
     const cleaned = parseDeepseekResponse(raw).replace(/```json\s*/g, '').replace(/```\s*/g, '').trim();
     const parsed  = JSON.parse(cleaned);
 
