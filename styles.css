@@ -139,7 +139,7 @@ html, body {
   transition: background 0.15s, border-color 0.15s;
 }
 .app-header .btn-ghost:hover {
-  background: rgba(255,255,255,0.08);
+  background: var(--color-header-border);
   border-color: rgba(255,255,255,0.28);
 }
 
@@ -399,41 +399,6 @@ html, body {
   width: 100%;
   background: var(--color-bg);
 }
-
-/* Phase nav buttons (kept for compatibility) */
-.phase-timeline {
-  display: flex;
-  align-items: center;
-  gap: 0;
-  overflow-x: auto;
-  padding-bottom: 4px;
-}
-.phase-step { display: flex; align-items: center; gap: 0; }
-
-.phase-btn {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border-strong);
-  border-radius: 20px;
-  color: var(--color-muted);
-  font-family: var(--font-body);
-  font-size: 13px;
-  font-weight: 500;
-  padding: 6px 18px;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: all 0.15s;
-  box-shadow: var(--shadow-sm);
-}
-.phase-btn:hover { border-color: var(--color-primary); color: var(--color-text); }
-.phase-btn.active {
-  background: var(--color-primary);
-  border-color: var(--color-primary);
-  color: var(--color-primary-text);
-  font-weight: 600;
-}
-.phase-btn.done { border-color: var(--color-success); color: var(--color-success); }
-
-.phase-connector { width: 32px; height: 1px; background: var(--color-border-strong); flex-shrink: 0; }
 
 /* ── Tabs ─────────────────────────────────────────────────── */
 .tabs {
