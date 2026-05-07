@@ -113,7 +113,7 @@ html, body {
   width: 220px;
   transition: border-color 0.15s;
 }
-.api-key-input:focus { outline: none; border-color: var(--color-primary); }
+.api-key-input:focus { outline: none; border-color: var(--color-primary); box-shadow: 0 0 0 2px var(--color-primary-bg); }
 .api-key-input::placeholder { color: var(--color-header-muted); }
 
 #api-status {
