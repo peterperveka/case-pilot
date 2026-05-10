@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="sk">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -22,18 +22,18 @@
     <div class="progress-bar-container"></div>
     <main class="input-main">
       <div class="input-card">
-        <h1 class="input-title">Nový prípad</h1>
-        <label class="field-label" for="case-name-input">Názov prípadu</label>
-        <input type="text" id="case-name-input" class="text-input" placeholder="napr. Novák vs. ABC s.r.o.">
-        <label class="field-label" for="case-type-select">Typ dokumentu</label>
+        <h1 class="input-title">New Case</h1>
+        <label class="field-label" for="case-name-input">Case Name</label>
+        <input type="text" id="case-name-input" class="text-input" placeholder="e.g. Smith vs. ABC Ltd.">
+        <label class="field-label" for="case-type-select">Document Type</label>
         <select id="case-type-select" class="text-input">
-          <option value="">Vyberte typ...</option>
-          <option value="Kúpna zmluva">Kúpna zmluva</option>
-          <option value="Pracovná zmluva">Pracovná zmluva</option>
-          <option value="Žaloba">Žaloba</option>
-          <option value="Iné">Iné</option>
+          <option value="">Select type...</option>
+          <option value="Purchase Agreement">Purchase Agreement</option>
+          <option value="Employment Contract">Employment Contract</option>
+          <option value="Lawsuit">Lawsuit</option>
+          <option value="Other">Other</option>
         </select>
-        <button class="btn-primary btn-full" onclick="handleIntakeSubmit()">Začať prípad →</button>
+        <button class="btn-primary btn-full" onclick="handleIntakeSubmit()">Start Case →</button>
         <div id="intake-error" class="error-msg" hidden></div>
       </div>
     </main>
@@ -42,17 +42,17 @@
   <!-- Screen 2: Document -->
   <div id="screen-document" class="screen" hidden>
     <header class="app-header">
-      <button class="btn-ghost" onclick="showScreen('intake')">← Späť</button>
+      <button class="btn-ghost" onclick="showScreen('intake')">← Back</button>
       <div class="case-title" id="doc-screen-title"></div>
       <div></div>
     </header>
     <div class="progress-bar-container"></div>
     <main class="input-main">
       <div class="input-card">
-        <h1 class="input-title">Nahrajte dokument</h1>
+        <h1 class="input-title">Upload Document</h1>
         <div class="tabs">
-          <button class="tab-btn active" id="doc-tab-btn-pdf" onclick="switchDocTab('pdf')">📄 Nahrať PDF</button>
-          <button class="tab-btn" id="doc-tab-btn-text" onclick="switchDocTab('text')">✏️ Vložiť text</button>
+          <button class="tab-btn active" id="doc-tab-btn-pdf" onclick="switchDocTab('pdf')">📄 Upload PDF</button>
+          <button class="tab-btn" id="doc-tab-btn-text" onclick="switchDocTab('text')">✏️ Paste Text</button>
         </div>
         <div id="doc-tab-pdf" class="tab-content active">
           <div class="upload-zone" id="upload-zone"
@@ -61,7 +61,7 @@
                ondragleave="this.classList.remove('drag-over')"
                ondrop="handlePdfDrop(event)">
             <div class="upload-zone-icon">📤</div>
-            <div class="upload-zone-text">Presuňte PDF sem alebo kliknite pre výber</div>
+            <div class="upload-zone-text">Drop PDF here or click to select</div>
             <div id="pdf-status" class="upload-status" hidden></div>
           </div>
           <input type="file" id="pdf-file-input" accept=".pdf" style="display:none"
@@ -69,16 +69,11 @@
         </div>
         <div id="doc-tab-text" class="tab-content">
           <textarea id="document-textarea" class="doc-textarea"
-                    placeholder="Vložte text dokumentu..."
+                    placeholder="Paste document text..."
                     oninput="onDocTextInput()"></textarea>
         </div>
-        <div class="example-btns">
-          <span class="muted-label">Príklady:</span>
-          <button class="btn-ghost" onclick="loadExample('kupna')">Kúpna zmluva</button>
-          <button class="btn-ghost" onclick="loadExample('pracovna')">Pracovná zmluva</button>
-        </div>
         <button class="btn-primary btn-full" id="doc-continue-btn" onclick="handleDocumentContinue()" disabled>
-          Pokračovať →
+          Continue →
         </button>
         <div id="doc-error" class="error-msg" hidden></div>
       </div>
@@ -88,31 +83,33 @@
   <!-- Screen 3: Questions -->
   <div id="screen-questions" class="screen" hidden>
     <header class="app-header">
-      <button class="btn-ghost" onclick="showScreen('document')">← Späť</button>
+      <button class="btn-ghost" onclick="showScreen('document')">← Back</button>
       <div class="case-title" id="questions-screen-title"></div>
       <div></div>
     </header>
     <div class="progress-bar-container"></div>
     <main class="input-main">
-      <div class="input-card" style="max-width:700px">
-        <h1 class="input-title">Doplňujúce otázky</h1>
-        <p class="phase-desc">AI kladie otázky na základe vášho dokumentu pre lepší kontext.</p>
-        <div id="chat-history" class="chat-history"></div>
+      <div class="input-card" style="max-width:600px">
+        <div class="q-progress-row">
+          <span class="q-progress-label">Follow-up Questions</span>
+          <span id="q-progress-badge" class="q-progress-badge"></span>
+        </div>
         <div id="question-block">
-          <div id="current-question" class="chat-bubble ai"></div>
+          <div id="current-question" class="q-bubble"></div>
+          <div id="suggestions-container" class="suggestions-container"></div>
           <div class="answer-row">
-            <input type="text" id="answer-input" class="text-input" placeholder="Vaša odpoveď...">
-            <button class="btn-primary" onclick="handleAnswer()">Odpovedať</button>
+            <input type="text" id="answer-input" class="text-input" placeholder="Type an answer or select a suggestion...">
+            <button class="btn-primary" onclick="handleAnswer()">Answer</button>
           </div>
         </div>
         <div id="generate-btn-container" hidden>
-          <button class="btn-primary btn-full" onclick="handleGenerateOverview()">🧠 Generovať prehľad</button>
+          <button class="btn-primary btn-full" onclick="handleGenerateOverview()">🧠 Generate Overview</button>
         </div>
         <div id="questions-loading" class="modal-loading" hidden>
           <div class="spinner"></div>
-          <span id="questions-loading-text">Načítavam otázku...</span>
+          <span id="questions-loading-text">Loading question...</span>
         </div>
-        <button class="btn-ghost" onclick="handleSkipQuestions()" style="margin-top:8px">Preskočiť otázky</button>
+        <button class="btn-ghost" onclick="handleSkipQuestions()" style="margin-top:8px">Skip Questions</button>
         <div id="questions-error" class="error-msg" hidden></div>
       </div>
     </main>
@@ -121,29 +118,31 @@
   <!-- Screen 4: Overview -->
   <div id="screen-overview" class="screen" hidden>
     <header class="app-header">
-      <button class="btn-ghost" onclick="showScreen('intake')">← Nový prípad</button>
+      <button class="btn-ghost" onclick="showScreen('intake')">← New Case</button>
       <div class="case-title">
         <span>📁</span>
         <span id="overview-case-title"></span>
         <span id="overview-case-type" class="badge badge-muted" style="margin-left:4px"></span>
       </div>
-      <button class="btn-ghost" onclick="handleRegenerateOverview()">🔄 Regenerovať</button>
+      <button class="btn-ghost" onclick="handleRegenerateOverview()">🔄 Regenerate</button>
     </header>
     <main class="timeline-main">
       <div id="overview-loading" class="modal-loading" style="padding:60px 0">
         <div class="spinner"></div>
-        <span>Generujem prehľad prípadu...</span>
+        <span>Generating case overview...</span>
       </div>
       <div id="overview-content" hidden>
         <div class="summary-row" id="summary-cards"></div>
+        <div id="win-probability-widget" style="margin-top:16px"></div>
+        <div class="overview-actions-row" style="margin-top:16px">
+          <button class="btn-action danger" id="overview-courtroom-btn">⚔️ Courtroom Simulation</button>
+        </div>
         <div class="section-header" style="margin-top:28px">
-          <h2 class="section-title">Plán prípadu</h2>
+          <h2 class="section-title">Case Plan</h2>
         </div>
         <div class="phase-cards-grid" id="phase-cards-grid"></div>
-        <div id="case-plan-block" class="modal-content"
-             style="margin-top:20px;background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius);padding:20px"></div>
         <div class="section-header" style="margin-top:24px">
-          <h2 class="section-title">Riziká</h2>
+          <h2 class="section-title">Risks</h2>
         </div>
         <div class="cards-grid" id="risks-grid"></div>
       </div>
@@ -153,12 +152,53 @@
   <!-- Screen 5: Phase -->
   <div id="screen-phase" class="screen" hidden>
     <header class="app-header">
-      <button class="btn-ghost" onclick="showScreen('overview')">← Prehľad</button>
+      <button class="btn-ghost" onclick="showScreen('overview')">← Overview</button>
       <div class="case-title" id="phase-header-title"></div>
       <div></div>
     </header>
     <main class="timeline-main">
       <section id="phase-panel" class="phase-panel"></section>
+    </main>
+  </div>
+
+  <!-- Courtroom Simulation -->
+  <div id="screen-courtroom" class="screen" hidden>
+    <header class="app-header">
+      <button class="btn-ghost" onclick="closeCourtroomSim()">← Back</button>
+      <div class="case-title">⚔️ Courtroom Simulation</div>
+      <div></div>
+    </header>
+    <main class="input-main">
+      <div class="input-card" style="max-width:620px">
+        <div class="q-progress-row">
+          <span class="q-progress-label" id="court-phase-label">Opposing Party</span>
+          <span id="court-progress-badge" class="q-progress-badge"></span>
+        </div>
+
+        <div id="court-argument-block">
+          <div class="court-role-label">⚔️ Opposing Party argues</div>
+          <div id="court-argument" class="court-bubble"></div>
+          <div id="court-suggestions" class="suggestions-container" style="margin-top:10px"></div>
+          <div class="court-role-label" style="margin-top:16px">🏛️ Your Defense</div>
+          <div class="answer-row">
+            <input type="text" id="court-answer-input" class="text-input" placeholder="Your counterargument...">
+            <button class="btn-primary" onclick="handleCourtAnswer()">Answer</button>
+          </div>
+        </div>
+
+        <div id="court-loading" class="modal-loading" hidden>
+          <div class="spinner"></div>
+          <span>Opposing party preparing argument...</span>
+        </div>
+
+        <div id="court-verdict-block" hidden>
+          <div class="court-role-label">🏛️ Simulation Verdict</div>
+          <div id="court-verdict-box" class="court-verdict-box"></div>
+          <button class="btn-primary btn-full" onclick="closeCourtroomSim()" style="margin-top:20px">Close Simulation</button>
+        </div>
+
+        <div id="court-error" class="error-msg" hidden></div>
+      </div>
     </main>
   </div>
 
@@ -172,20 +212,20 @@
       <div id="modal-body" class="modal-body">
         <div id="modal-loading" class="modal-loading" hidden>
           <div class="spinner"></div>
-          <span id="modal-loading-text">Načítavam...</span>
+          <span id="modal-loading-text">Loading...</span>
         </div>
         <div id="modal-content" class="modal-content"></div>
       </div>
       <div class="modal-footer">
-        <button class="btn-ghost" id="modal-copy-btn" onclick="copyModalContent()" hidden>📋 Kopírovať</button>
-        <button class="btn-ghost" id="modal-regen-btn" onclick="regenModalAction()" hidden>🔄 Regenerovať</button>
+        <button class="btn-ghost" id="modal-copy-btn" onclick="copyModalContent()" hidden>📋 Copy</button>
+        <button class="btn-ghost" id="modal-regen-btn" onclick="regenModalAction()" hidden>🔄 Regenerate</button>
       </div>
     </div>
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
